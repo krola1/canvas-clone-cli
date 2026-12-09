@@ -1548,3 +1548,68 @@ Kildefunnene om fritak (O5) står i oppføringen over (G0) og i D0-notatet, «Fr
 `listSubmissions` (bryter CLI-testenes `deepEqual`); `gradingType` i cache; `valg:""`; to
 kommandoer på `ikkeLevert`; utvide `vurderFersk` (B4); avvise dyp nesting; `excuse=false` alene
 ved bare kommentar (ville fjernet fritaket uten å si fra, kritiker på plan v2).
+
+## 2026-12-09 — Kommentartekst til og fra Canvas (VS Code 0.4.1, CLI 1.0.1)
+
+**Problem (Lars 2026-12-09):** SpeedGrader (RCE i kommentarer) tolker `comment[text_comment]` som
+HTML, så en uavsluttet `<h1>`/`<h3>` i en tilbakemelding gjør resten av teksten til overskrift, og
+Canvas gjør `ord.ord` (`readme.md`, `test.js`) om til lenker. Ingen Canvas-innstilling slår dette
+av. Tilsynets punkt a (H1–H8) og kritikerens funn ligger i dotfiles-loggene; Lars' svar er tatt inn
+under.
+
+1. **Escaping ett sted (H1):** ny ren modul `src/kommentartekst.js`. `tilCanvasKommentar` kalles
+   bare i `gradeSubmission`, rett før `comment[text_comment]`. Alle sendeveier (CLI interaktivt og
+   med flagg, panelets skjema og meny, «Svar») sender rå tekst dit, og bekreftelsen/oppsummeringen
+   viser originalen. `&`, `<`, `>` escapes i én gjennomgang overalt, også inne i backticks og URL-er.
+   `posted_grade` og `excuse` er byte-like.
+2. **U+200B mot auto-lenking:** satt inn på rå tekst (før escaping) rett etter et punktum foran en
+   **bokstav** (`\p{L}`), med én lineær regex. Unntak, som egne alternativer som beholdes urørt:
+   `https?://` til første mellomrom (ekte lenker virker), kode i enkle backticks på én linje og
+   ```` ``` ````-blokker (lat, til neste ```` ``` ````). Ikke foran sifre (`1.5`, `0.4.1`, `kl.10`).
+   Lars 2026-12-09: «Spar kode i `backticks`» (kritikerens B1: kopiert kode som `console.log` ble
+   ødelagt); `www.vg.no` blir ikke lenger lenke («Greit»); usynlig tegn «Ja, greit». Ubalansert
+   backtick beskytter ingenting etter seg (dokumentert i README-ene); enkle spenn går ikke over
+   linjeskift, så et feilskrevet apostrof bare rammer sin egen linje.
+   **Prisen for B1:** tekst i backticks (f.eks. `` `readme.md` ``) får ikke U+200B og kan derfor
+   trolig fortsatt bli lenke i SpeedGrader (dokumentert i README-ene; eget punkt i H5).
+   **Kjente kanttilfeller:** doble backticks (``` ``x.y`` ```) beskytter ikke (``` `` ``` leses som et
+   tomt spenn, så `x.y` får U+200B); e-postadresser (`ola@skole.no`) får U+200B og blir derfor
+   trolig ikke lenker; URL-alternativet går til første mellomrom, så i `https://x.no,readme.md`
+   får `readme.md` ikke U+200B.
+3. **Dekoding bare ved visning (H2, H3):** `fraCanvasKommentar` (én regex for `&lt;|&gt;|&amp;`, én
+   gjennomgang, ingen løkke, ingen DOM; deretter bare U+200B rett etter punktum) kalles i
+   `tradModell` (`vscode/src/panel.mjs`) før avkortingen på 4000 tegn, for alle kommentarer med
+   `fraEleven !== true`. Det omfatter lærere, men også medelever (fagfellevurdering) og kolleger —
+   godtatt av tilsynet som kjent begrensning; står i `vscode/README.md`. Elevens egne kommentarer
+   vises uendret. `tilKommentarer`/`frysKommentarer`, webview, CSP og den statiske sink-testen er
+   uendret; teksten settes fortsatt med `textContent`.
+4. **R-H5 (antakelse, ikke verifisert):** Canvas lagrer og returnerer `comment` slik den ble sendt.
+   Falsk Canvas i testene gjør det samme, så rundturtestene koder inn antakelsen. H5-sjekklisten i
+   `STATUS.md` er blokkerende før deling/push. Avvik justeres i `src/kommentartekst.js` alene
+   (Canvas dekoder selv → dropp entitetsdekodingen; fjerner U+200B → ingen endring; `readme.<U+200B>md`
+   blir fortsatt lenke → prøv U+2060, ellers spør Lars om lenkefiksen skal droppes og bare
+   HTML-rettingen beholdes; saniterer tagger → revurder med tilsynet).
+5. **Bevisst brudd på T17 (H6)** for kommentarfeltet: CLI-ets PUT endres for tekst med `&`, `<`, `>`
+   eller punktum foran bokstav. Eksisterende tester var ikke berørt; nye tester låser formen.
+6. **K6/H7:** verken rå eller escapet tekst skrives til OutputChannel eller feilmeldinger (test med
+   vaktpost i panelet).
+7. **O12 (tilsynet 2026-11-13) lukket:** `whoAmI` gir `detail: "HTTP nnn"` ved ugyldig JSON (ikke
+   `errInvalidCanvasResponse`: `whoAmI` kjenner ikke språket, og detaljen settes inn i en tekst som
+   allerede er på riktig språk). `apiGetAll` har try/catch rundt `res.json()` og kaster
+   `errInvalidCanvasResponse(status)` også når siden ikke er en liste (F5; før ga `results.push(...page)`
+   en TypeError som `canvasFeil` tolket som nettverksfeil). Ingen nye strenger. I utvidelsen blir
+   den faste meldingen fra `apiGetAll` til «?» i `canvasFeil` (uendret filter).
+8. **F4 (Lars 2026-12-09: «Ja, si «sendt»»):** svarer Canvas 2xx på PUT, men svaret kan ikke leses
+   som JSON, gir `gradeSubmission` `{ ok: true, submission: { kommentarer: null } }`. Kallstedene
+   regner det som sendt (CLI: suksess; panelet: tråden beholdes som før, «Oppdater» laster den på
+   nytt). Panel og tre beholder da også gammel status (og karakter, når bare kommentar ble sendt;
+   ellers karakteren som ble sendt) til «Oppdater». Før: «feil (…)» og fare for dobbel kommentar.
+9. Versjoner: `vscode/` 0.4.1, CLI (rot) 1.0.1 (CLI-ets sending og feiltekst endres). Ingen ny
+   avhengighet, ingen ny streng, ingen endring i `CLAUDE.md`. E-post/Innboks og Canvas Student-appen
+   kan vise entitetene (`&lt;`); Lars 2026-12-09: «Canvas-siden holder».
+
+**Forkastede alternativer:** escaping per kallsted; `he`-biblioteket; `DOMParser`/`innerHTML` for
+dekoding; dekoding i `tilKommentarer`; `submission_html_comments`; U+2024 i stedet for punktum;
+U+200B også i URL-er; lengdegrense for U+200B (tilsynet godtok å droppe den: lineær regex og
+eksisterende grenser holder, ytelsestest på ~100 000 tegn beholdes); fuzz (erstattet av
+kanttilfelle-tabell); å rette allerede sendte kommentarer.

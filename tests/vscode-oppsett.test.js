@@ -135,3 +135,26 @@ test("feilmelding: gjenbruker CLI-tekstene og viser aldri tokenet", () => {
   }
   assert.equal(utenToken("abc", ""), "abc");
 });
+
+// 0.4.1 (tilsynets O12): whoAmI med ugyldig JSON fra Canvas gir bare «HTTP nnn», og
+// oppsettets feilmelding (som bruker detail direkte) viser aldri svaret.
+test("0.4.1 O12: feilmelding etter whoAmI med ødelagt JSON har ikke svarets innhold", async () => {
+  const { whoAmI } = await import("../src/canvas.js");
+  const { feilmelding, tryggDetalj } = await import("../vscode/src/oppsett.mjs");
+  const { createStrings } = await import("../src/strings.js");
+  const VAKT = "OPPSETT-VAKTPOST-o12-77c2";
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(`${VAKT} {"name":"${VAKT}"`, { status: 200, headers: { "content-type": "application/json" } });
+  try {
+    const r = await whoAmI({ canvasUrl: "https://canvas.test.invalid", canvasToken: "tok" });
+    assert.equal(r.detail, "HTTP 200");
+    assert.equal(tryggDetalj(r, "tok"), "HTTP 200");
+    for (const engelsk of [false, true]) {
+      const tekst = feilmelding(r, createStrings(engelsk), "tok");
+      assert.ok(!tekst.includes(VAKT), tekst);
+      assert.match(tekst, /\(HTTP 200\)$/);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});

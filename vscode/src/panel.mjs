@@ -72,6 +72,7 @@
 //   samlet aldri `excuse` (rettelse 5). T17 gjelder CLI-et, som er uendret.
 import { isQuizAssignment, isNeedsGrading } from "../../src/workflow.js";
 import { createStrings } from "../../src/strings.js";
+import { fraCanvasKommentar } from "../../src/kommentartekst.js";
 import { tryggDetalj, canvasFeil } from "./oppsett.mjs";
 import { erLevert } from "./levert.mjs";
 import { lenkeFor } from "./pages.mjs";
@@ -309,6 +310,7 @@ export function valgNavn(valg, t) {
 // ---------------------------------------------------------------------------
 
 const to = (n) => String(n).padStart(2, "0");
+const kortTekst = (s, t) => (s.length > TRAD_MAKS.tegn ? `${s.slice(0, TRAD_MAKS.tegn)} ${t.vscCommentsTruncated()}` : s);
 // «ÅÅÅÅ-MM-DD TT:MM» i lokal tid, eller "" for en tid som ikke kan leses.
 export function formaterTid(iso) {
   const ms = typeof iso === "string" ? Date.parse(iso) : NaN;
@@ -329,6 +331,10 @@ function mediatekst(media, t) {
 // vedlegg bare med filnavn. De siste TRAD_MAKS.meldinger meldingene, hver kortet
 // til TRAD_MAKS.tegn tegn med fast merke; `skjulte` er antallet eldre som ikke
 // vises. Alle tekster er ferdig formatert her (webviewen setter dem med textContent).
+// 0.4.1 (tilsynets H2, H3): kommentarer som ikke er fra eleven selv (lærere, og
+// medelever/kolleger, f.eks. fagfellevurdering) dekodes med fraCanvasKommentar
+// (ren strengfunksjon, ingen DOM) før avkortingen, så tekst sendt herfra vises
+// ordrett. Elevens egne (`fraEleven === true`) vises uendret.
 export function tradModell(binding, t) {
   if (!binding) return null;
   const liste = Array.isArray(binding.kommentarer) ? binding.kommentarer : null;
@@ -336,7 +342,7 @@ export function tradModell(binding, t) {
   const meldinger = (liste ?? []).slice(skjulte).map((k) => ({
     fraEleven: k.fraEleven === true,
     forfatter: tekst(k.forfatternavn) || t.vscCommentsUnknownAuthor(),
-    tekst: k.tekst.length > TRAD_MAKS.tegn ? `${k.tekst.slice(0, TRAD_MAKS.tegn)} ${t.vscCommentsTruncated()}` : k.tekst,
+    tekst: kortTekst(k.fraEleven === true ? k.tekst : fraCanvasKommentar(k.tekst), t),
     tid: formaterTid(k.tid),
     forsok: Number.isSafeInteger(k.forsok) ? t.vscCommentsAttempt(k.forsok) : "",
     vedlegg: k.vedlegg.map((v) => t.vscCommentsAttachment(v.filnavn)),

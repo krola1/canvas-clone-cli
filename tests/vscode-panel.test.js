@@ -912,3 +912,26 @@ test("G4 vaktpost (enhet): fiendtlig description gjennom hentOppgave og oppgavet
     globalThis.fetch = original;
   }
 });
+
+// 0.4.1 (tilsynets H2, H3): lærertekst dekodes (fraCanvasKommentar) før avkortingen;
+// elevens egne kommentarer (`fraEleven === true`) vises uendret.
+test("0.4.1 tradModell: dekoder kommentarer som ikke er fra eleven; elevens egne er byte-like; avkorting på dekodet tekst", () => {
+  const Z = "\u200B";
+  const b = lagPanel().bind(
+    node({ submittedAt: LEVERT, kommentarer: [
+        kommentar({ id: 1, fraEleven: false, forfatternavn: "Lærer", tekst: `&lt;h1&gt;tittel a &amp; b &amp;lt; readme.${Z}md` }),
+        kommentar({ id: 2, fraEleven: true, tekst: `&lt; &amp; readme.${Z}md` }),
+        kommentar({ id: 3, fraEleven: false, tekst: "&lt;script&gt;alert(1)&lt;/script&gt;" }),
+        // 4000 tegn etter dekoding: «&amp;» teller som ett tegn, så ingen avkorting.
+        kommentar({ id: 4, fraEleven: false, tekst: "&amp;".repeat(TRAD_MAKS.tegn) }),
+        kommentar({ id: 5, fraEleven: false, tekst: "&amp;".repeat(TRAD_MAKS.tegn + 1) }),
+      ],
+    }),
+  ).binding;
+  const m = tradModell(b, t);
+  assert.equal(m.meldinger[0].tekst, "<h1>tittel a & b &lt; readme.md");
+  assert.equal(m.meldinger[1].tekst, `&lt; &amp; readme.${Z}md`, "elevens tekst endres ikke");
+  assert.equal(m.meldinger[2].tekst, "<script>alert(1)</script>", "som tekst; webviewen bruker textContent");
+  assert.equal(m.meldinger[3].tekst, "&".repeat(TRAD_MAKS.tegn));
+  assert.equal(m.meldinger[4].tekst, `${"&".repeat(TRAD_MAKS.tegn)} ${t.vscCommentsTruncated()}`);
+});

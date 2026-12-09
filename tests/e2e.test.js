@@ -21,6 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { safeRemove } from "../src/storage.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BIN = path.join(here, "..", "bin", "canvas-clone.js");
@@ -396,5 +397,30 @@ test("e2e T1: én elev -> PUT til riktig user_id, oppsummering med Canvas-navn",
   } finally {
     killAll();
     rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+// 0.4.1 (tilsynets H1): CLI-ets sendevei escaper kommentaren én gang (i
+// gradeSubmission); oppsummeringen viser originalen. Karakteren er byte-lik.
+test("e2e 0.4.1: --comment med <h1>, & og readme.md escapes én gang i PUT; oppsummeringen viser originalen", { skip }, async () => {
+  const env = setup();
+  try {
+    const kommentar = "<h1>x & y readme.md `a.b` &lt;";
+    const p = run(env, ["--course", "1", "--assignment", "10", "--github", "perh", "--grade", "B", "--comment", kommentar, "--confirm"]);
+    p.child.stdin.end();
+    const { code } = await p.done;
+    assert.equal(code, 0, p.stderr);
+    const puts = fetchLog(env).filter((r) => r.method === "PUT");
+    assert.equal(puts.length, 1);
+    const form = new URLSearchParams(puts[0].body);
+    assert.equal(form.get("submission[posted_grade]"), "B");
+    assert.equal(form.get("comment[text_comment]"), "&lt;h1&gt;x &amp; y readme.\u200Bmd `a.b` &amp;lt;");
+    assert.ok(p.stdout.includes(kommentar), p.stdout);
+    assert.ok(!p.stdout.includes("&lt;h1"), "escapet tekst i oppsummeringen");
+  } finally {
+    killAll();
+    // Nye tester sletter bare via safeRemove (CLAUDE.md); de eldre over bruker fortsatt rmSync.
+    const fjernet = safeRemove(path.dirname(env.base), env.base);
+    assert.ok(fjernet.ok, JSON.stringify(fjernet));
   }
 });

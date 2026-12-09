@@ -24,13 +24,13 @@ async function feilFra(svar) {
   assert.fail("listSubmissions skulle ha feilet");
 }
 
-test("canvasFeil: 200 med ødelagt JSON gir «?», selv om V8 siterer svaret i feilmeldingen", async () => {
-  const err = await feilFra(
-    async () => new Response(`${SENTINEL} [{"body": "${SENTINEL}"`, { status: 200, headers: { "content-type": "application/json" } })
-  );
-  assert.equal(err.name, "SyntaxError");
-  // Vis at risikoen er ekte: feilmeldingen fra res.json() siterer svaret.
-  assert.ok(err.message.includes(SENTINEL.slice(0, 8)), err.message);
+test("canvasFeil: 200 med ødelagt JSON gir «?»; 0.4.1 (O12): apiGetAll kaster fast melding, aldri JSON-feilen", async () => {
+  const svar = `${SENTINEL} [{"body": "${SENTINEL}"`;
+  // Vis at risikoen er ekte: feilmeldingen fra JSON.parse siterer svaret.
+  assert.throws(() => JSON.parse(svar), (e) => e.message.includes(SENTINEL.slice(0, 8)));
+  const err = await feilFra(async () => new Response(svar, { status: 200, headers: { "content-type": "application/json" } }));
+  assert.equal(err.message, "ugyldig svar fra Canvas (HTTP 200)");
+  assert.ok(!err.message.includes(SENTINEL.slice(0, 8)), err.message);
   assert.equal(canvasFeil(err, TOKEN), "?");
 });
 

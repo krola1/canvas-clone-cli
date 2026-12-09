@@ -47,6 +47,11 @@ eleven og kan ikke slettes fra utvidelsen. Kommentarene kan inneholde helse-
 eller fraværsopplysninger: ikke vis dem ved skjermdeling. Se
 [Kommentarer fra Canvas](vscode/README.md#kommentarer-fra-canvas).
 
+**Tilbakemeldinger (0.4.1):** vises som tekst i SpeedGrader (ikke HTML,
+`readme.md` blir ikke lenke). Kode i backticks kan kopieres trygt; filnavn
+utenfor backticks får et usynlig tegn. Se
+[Tilbakemeldingen i Canvas](vscode/README.md#tilbakemeldingen-i-canvas-041).
+
 **Oppgavetekst og vurdering (0.4.0):** panelet viser oppgaveteksten uten
 bilder og lenker (alle lenker blir «[lenke]»), og har en meny med
 complete/incomplete/fritatt der det passer. Fritatt på en poeng- eller
@@ -96,6 +101,11 @@ siste linje. Ny versjon over en gammel: legg til `--force`.
 
 ## Nytt i denne versjonen
 
+- **1.0.1: tilbakemeldingen vises som tekst i Canvas** (ikke som HTML, og
+  `readme.md` blir ikke lenke). Kode i backticks kan kopieres trygt. Se
+  [Sette karakter/tilbakemelding](#sette-karaktertilbakemelding). Feil fra
+  Canvas viser ikke lenger biter av svaret (bare «HTTP nnn» eller «ugyldig
+  svar fra Canvas»).
 - **Fast lagringssted og sletting alltid.** Repoene klones ikke lenger til
   `./grading/` i mappen du står i, men til en egen øktmappe per kjøring under
   `~/canvas-clone/grading/` (samme sted på Linux, macOS og Windows). Øktmappen
@@ -289,6 +299,22 @@ ikke (se `.claude/docs/DECISIONS.md`).
 i Canvas (for eksempel fra VS Code-utvidelsen), fjerner Canvas fritaket når
 CLI-et setter en karakter (`--grade` eller interaktivt). CLI-et viser ikke at
 eleven var fritatt. Sjekk i Canvas først hvis du er usikker.
+
+**Tilbakemeldingen vises som tekst i Canvas (1.0.1).** SpeedGrader tolker
+tilbakemeldinger som HTML og gjør ord med punktum om til lenker. CLI-et (og
+VS Code-utvidelsen) sender derfor `<`, `>` og `&` som tegn, så `<h1>` ikke
+lenger gjør resten av teksten stor og fet. Etter et punktum foran en bokstav
+(`readme.md`, `test.js`) legges det inn et **usynlig tegn** (U+200B), så Canvas
+ikke lager en lenke; kopieres filnavnet fra SpeedGrader, følger tegnet med.
+Tall (`1.5`) og lenker som starter med `https://`/`http://` er urørt. **Kode i
+backticks kan kopieres trygt:** `` `console.log(x)` `` og blokker mellom
+```` ``` ```` får aldri tegnet, så skriv kode og filnavn eleven skal kopiere i
+backticks. En enkelt backtick uten partner på samme linje beskytter ingenting.
+Prisen er at et filnavn i backticks (`` `readme.md` ``) ikke får tegnet og
+derfor fortsatt kan bli en lenke i SpeedGrader. En slik lenke peker til et
+eksternt nettsted, ikke til filen (`.md`, `.py` og `.sh` er ekte toppdomener).
+Oppsummeringen før sending viser teksten slik du skrev den. Ikke testet mot
+ekte Canvas ennå; allerede sendte kommentarer endres ikke.
 
 ### Snarveier og ikke-interaktiv bruk
 

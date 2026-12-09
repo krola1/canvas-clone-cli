@@ -330,3 +330,79 @@ test("0.3.0 gradeSubmission: svaret snevres inn (grade bare når feltet finnes, 
     assert.deepEqual([...new URLSearchParams(kall[0].opts.body).keys()], ["comment[text_comment]"]);
   });
 });
+
+// --- 0.4.1: kommentartekst (tilsynets H1, H6, H7) og O12 ---------------------
+
+const SENTINEL_JSON = "SVAR-VAKTPOST-o12-5d1a";
+// 200 med ødelagt JSON der V8 sin SyntaxError ville sitert svaret.
+const odelagtSvar = (status = 200) =>
+  new Response(`${SENTINEL_JSON} {"url":"https://c/x?verifier=${SENTINEL_JSON}"`, { status, headers: { "content-type": "application/json" } });
+
+test("0.4.1 gradeSubmission: comment escapes og får U+200B én gang; posted_grade og excuse byte-like", async () => {
+  const kall = [];
+  mock.method(global, "fetch", async (url, opts) => {
+    kall.push(opts.body);
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  try {
+    await gradeSubmission(config, 1, 2, 3, { grade: "<b>A&B</b>", comment: "<h1>x & y readme.md `a.b` &lt;", excuse: false });
+    await gradeSubmission(config, 1, 2, 3, { excuse: true, comment: "a<b" });
+    await gradeSubmission(config, 1, 2, 3, { grade: "5.5" });
+    const [a, b, c] = kall.map((body) => new URLSearchParams(body));
+    assert.equal(a.get("submission[posted_grade]"), "<b>A&B</b>", "karakteren escapes ikke");
+    assert.equal(a.get("submission[excuse]"), "false");
+    assert.equal(a.get("comment[text_comment]"), "&lt;h1&gt;x &amp; y readme.\u200Bmd `a.b` &amp;lt;");
+    assert.ok(!a.get("comment[text_comment]").includes("&amp;lt;h1"), "dobbel escaping");
+    assert.equal(b.get("submission[excuse]"), "true");
+    assert.equal(b.get("comment[text_comment]"), "a&lt;b");
+    // Uten kommentar: byte-lik med før (ingen comment-felt).
+    assert.equal(kall[2], "submission%5Bposted_grade%5D=5.5");
+    assert.equal(c.has("comment[text_comment]"), false);
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("0.4.1 F4 gradeSubmission: 2xx med ugyldig JSON er sendt (ok:true, tråd ikke hentet), uten svarets innhold", async () => {
+  for (const status of [200, 201]) {
+    mock.method(global, "fetch", async () => odelagtSvar(status));
+    try {
+      const r = await gradeSubmission(config, 557, 11030, 42, { grade: "A", comment: "Hei" });
+      assert.deepEqual(r, { ok: true, submission: { kommentarer: null } });
+      assert.ok(!JSON.stringify(r).includes(SENTINEL_JSON));
+    } finally {
+      mock.restoreAll();
+    }
+  }
+});
+
+test("0.4.1 O12 whoAmI: ugyldig JSON gir «HTTP nnn», aldri JSON-feilens tekst", async () => {
+  mock.method(global, "fetch", async () => odelagtSvar(200));
+  try {
+    const r = await whoAmI(config);
+    assert.deepEqual(r, { ok: false, reason: "other", detail: "HTTP 200" });
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("0.4.1 O12/F5 apiGetAll (via listSubmissions): ugyldig JSON og side som ikke er en liste gir fast melding uten svaret", async () => {
+  const sider = [
+    () => odelagtSvar(200),
+    () => new Response(JSON.stringify({ melding: SENTINEL_JSON }), { status: 200, headers: { "content-type": "application/json" } }),
+    () => new Response("null", { status: 200 }),
+  ];
+  for (const [i, side] of sider.entries()) {
+    mock.method(global, "fetch", async () => side());
+    try {
+      await assert.rejects(listSubmissions(config, 1, 2), (err) => {
+        assert.equal(err.message, "ugyldig svar fra Canvas (HTTP 200)", `side ${i}`);
+        assert.ok(!err.message.includes(SENTINEL_JSON));
+        return true;
+      });
+      await assert.rejects(listSubmissions({ ...config, joeMode: true }, 1, 2), { message: "invalid response from Canvas (HTTP 200)" });
+    } finally {
+      mock.restoreAll();
+    }
+  }
+});

@@ -541,6 +541,39 @@ suite("karakterpanelet, sending (D6c)", () => {
     );
   });
 
+  // 0.4.1 (tilsynets H1, H7): tilbakemeldingen escapes én gang i gradeSubmission;
+  // modalen viser originalen; verken rå eller escapet tekst i OutputChannel eller feilmelding.
+  test("0.4.1: tilbakemelding med <h1>, & og readme.md escapes én gang i PUT; modalen viser originalen; aldri i logg eller feilmelding", async () => {
+    const gen = await bindOla();
+    const vakt = "<h1>H7-VAKT-3f9a & readme.md";
+    const escapet = "&lt;h1&gt;H7-VAKT-3f9a &amp; readme.\u200Bmd";
+    const aldri = [vakt, escapet, "H7-VAKT-3f9a"];
+    await medSending(
+      async (s) => {
+        assert.deepEqual(await sendMelding(gen, "", vakt), { status: "sendt" });
+        const form = Object.fromEntries(new URLSearchParams(puts(s)[0].body));
+        assert.deepEqual(form, { "comment[text_comment]": escapet });
+        assert.ok(!form["comment[text_comment]"].includes("&amp;lt;"), "dobbel escaping");
+        assert.ok(modaler(s)[0].args[1].detail.includes(vakt), "modalen viser originalen");
+        assert.ok(!modaler(s)[0].args[1].detail.includes("&lt;h1"), "modalen viser escapet tekst");
+      },
+      { svar: trykkSend, vedPut: vedPutOk },
+    );
+    const gen2 = await bindOla();
+    await medSending(
+      async (s) => {
+        assert.deepEqual(await sendMelding(gen2, "", vakt), { status: "feil", steg: "send", reason: "other" });
+        const m = sisteMelding(await panel());
+        assert.equal(m.feil, true);
+        const feiltekster = [m.tekst, ...s.meldinger.filter((x) => x.type === "showErrorMessage").map((x) => x.tekst)].join("\n");
+        for (const d of aldri) assert.ok(!feiltekster.includes(d), `«${d}» i feilmeldingen`);
+      },
+      { svar: trykkSend, vedPut: () => ({ status: 500, data: { errors: [{ message: vakt }] } }) },
+    );
+    const logg = (await kjor("canvasClone._logg")).join("\n");
+    for (const d of aldri) assert.ok(!logg.includes(d), `«${d}» i OutputChannel`);
+  });
+
   test("avbrutt modal (Avbryt/Escape) gir ingen PUT, og skjemaet beholdes", async () => {
     const gen = await bindOla();
     await medSending(async (s) => {
@@ -1135,6 +1168,57 @@ suite("kommentartråden i panelet (0.3.0)", () => {
           throw new TypeError(`fetch failed (${GYLDIG_TOKEN})`);
         },
       },
+    );
+  });
+
+  // 0.4.1 (tilsynets H1, H2): rundtur send -> PUT-svar -> tråd. Den falske Canvas lagrer
+  // kommentaren nøyaktig slik den ble sendt, så testen koder inn antakelsen R-H5 og
+  // verifiserer ikke ekte Canvas (det gjør H5-sjekklisten i STATUS.md).
+  test("0.4.1 rundtur: «Svar» med <h1>, &, &lt;, readme.md og https-lenke vises ordrett i tråden; <script> bare som tekst", async () => {
+    const g = (await kjor("canvasClone.visKommentarer", ikke.id)).generasjon;
+    const tekster = [
+      "<h1>tittel",
+      "a & b",
+      "&lt;",
+      "readme.md og test.js",
+      "https://example.com/a?b=1&c=2",
+      "&lt;script&gt;",
+      "<script>alert(1)</script>",
+      "`console.log(x)` og 1.5",
+    ];
+    for (const x of tekster) {
+      await medSending(
+        async (s) => {
+          assert.deepEqual(await svarMelding(g, x), { status: "sendt" }, x);
+          const sendtTekst = new URLSearchParams(puts(s)[0].body).get("comment[text_comment]");
+          assert.ok(!/[<>]/.test(sendtTekst), `uescapet i PUT: ${sendtTekst}`);
+          const p = await panel();
+          const trad = sisteAv(p, "trad");
+          assert.equal(trad.generasjon, g);
+          assert.equal(trad.meldinger.at(-1).tekst, x, "tråden viser teksten ordrett");
+          assert.ok(!p.html.includes("<h1>") && !p.html.includes("alert(1)"), "teksten havnet i panelets HTML");
+        },
+        { svar: trykkSend },
+      );
+    }
+  });
+
+  test("0.4.1 F4: «Svar» der Canvas svarer 200 med ødelagt JSON regnes som sendt (ingen «kan være sendt»); svaret vises aldri", async () => {
+    const g = (await kjor("canvasClone.visKommentarer", ikke.id)).generasjon;
+    await medSending(
+      async (s) => {
+        assert.deepEqual(await svarMelding(g, "Svar F4"), { status: "sendt" });
+        assert.equal(puts(s).length, 1);
+        const p = await panel();
+        const m = sisteAv(p, "melding");
+        assert.equal(m.feil, false);
+        assert.ok(!/(kan være sendt|may have been sent)/.test(m.tekst), m.tekst);
+        assert.equal(sisteAv(p, "sendt").felt, "svar");
+        for (const tekst of [JSON.stringify(s.meldinger.map((x) => x.args)), JSON.stringify(p.sendt), (await kjor("canvasClone._logg")).join("\n")]) {
+          assert.ok(!tekst.includes("F4-SVAR-VAKT"), "svaret fra Canvas lekket");
+        }
+      },
+      { svar: trykkSend, vedPut: () => ({ status: 200, raa: 'F4-SVAR-VAKT {"body":"F4-SVAR-VAKT"' }) },
     );
   });
 

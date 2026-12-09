@@ -104,7 +104,8 @@ async function medFalskCanvas(svar, kommando) {
 // i Canvas sitt format. Alle kall logges (med metode og body); andre verter gir
 // nettverksfeil (T15).
 // D6c: PUT .../submissions/<user_id> (gradeSubmission) gir `vedPut({ kurs, oppgave,
-// userId, form })` sitt svar ({ status, data }, eller kast for nettverksfeil);
+// userId, form })` sitt svar ({ status, data }, { status, raa } med rå tekst (0.4.1),
+// eller kast for nettverksfeil);
 // uten `vedPut` svarer den som Canvas med karakteren som ble sendt. `vedGet(sti)`
 // kan overstyre et GET-svar ({ status, data }, eller { status, raa } med rå tekst,
 // f.eks. ødelagt JSON); undefined gir det vanlige svaret.
@@ -160,6 +161,10 @@ function installerScenario(scenario, { vedPut, vedGet } = {}) {
       const form = Object.fromEntries(new URLSearchParams(String(opts.body ?? "")));
       const kall = { kurs: Number(m[1]), oppgave: Number(m[2]), userId: Number(m[3]), form };
       const svar = vedPut ? await vedPut(kall) : standardPut(scenario, kall);
+      // 0.4.1 (F4): `raa` gir et svar med rå tekst (f.eks. ødelagt JSON), som for GET.
+      if (typeof svar.raa === "string") {
+        return new Response(svar.raa, { status: svar.status ?? 200, headers: { "content-type": "application/json" } });
+      }
       return json(svar.data ?? {}, svar.status ?? 200);
     }
     if (method !== "GET") return json({}, 405);
@@ -198,6 +203,9 @@ function medEllerUtenKommentarer(s, medKommentarer) {
 }
 
 // PUT som Canvas (`SubmissionsApiController#update`): hele innleveringen, med tråden.
+// 0.4.1 (R-H5): den nye kommentaren lagres og returneres nøyaktig slik den ble sendt
+// (med entiteter og U+200B). Det er antakelsen R-H5, ikke verifisert mot ekte Canvas;
+// rundturtestene i panelet koder den inn og bekrefter ikke Canvas (se H5 i STATUS.md).
 // 0.4.0 (G5, O5-funnene fra canvas-lms master): `excuse=true` + karakter -> 400; fritatt
 // nuller karakter og score; karakter uten `excuse` (eller med `excuse=false`) fjerner
 // fritaket; bare kommentar lar fritaket stå; `submitted_at` beholdes. Gir { status, data }.

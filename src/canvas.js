@@ -2,6 +2,7 @@ import { mapWithConcurrency } from "./concurrency.js";
 import { extractRepo } from "./github.js";
 import { createStrings } from "./strings.js";
 import { tilOppgavetekst } from "./oppgavetekst.js";
+import { tilCanvasKommentar } from "./kommentartekst.js";
 
 function parseNextLink(linkHeader) {
   if (!linkHeader) return null;
@@ -12,6 +13,9 @@ function parseNextLink(linkHeader) {
 // Følger Canvas sin Link-header (rel="next") bare så lenge neste side ligger
 // på SAMME origin som canvasUrl - ellers ville API-tokenet blitt sendt til en
 // vilkårlig vert. Feilmeldingen viser bare vertsnavnet, aldri hele URL-en.
+// 0.4.1 (tilsynets O12, F5): kan en side ikke leses som JSON, eller er den ikke en
+// liste, kastes samme faste melding som i apiGetEn (bare statuskoden) - aldri
+// `err.message`, som kan sitere en bit av svaret.
 async function apiGetAll(config, pathAndQuery) {
   const origin = new URL(config.canvasUrl).origin;
   let url = `${config.canvasUrl}${pathAndQuery}`;
@@ -34,7 +38,15 @@ async function apiGetAll(config, pathAndQuery) {
         config.joeMode ? `Canvas API error (${res.status}) at ${url}` : `Canvas API-feil (${res.status}) på ${url}`
       );
     }
-    const page = await res.json();
+    let page;
+    try {
+      page = await res.json();
+    } catch {
+      page = null;
+    }
+    if (!Array.isArray(page)) {
+      throw new Error(createStrings(config.joeMode).errInvalidCanvasResponse(res.status));
+    }
     results.push(...page);
     url = parseNextLink(res.headers.get("link"));
   }
@@ -101,11 +113,14 @@ export async function whoAmI(config) {
     return { ok: false, reason: "other", detail: `HTTP ${res.status}` };
   }
 
+  // 0.4.1 (tilsynets O12): ved ugyldig JSON bare «HTTP nnn», aldri `err.message`
+  // (kan sitere svaret). Ikke errInvalidCanvasResponse: whoAmI får ikke språket
+  // (`joeMode`), og detaljen settes inn i en tekst som allerede er på riktig språk.
   try {
     const user = await res.json();
     return { ok: true, user };
-  } catch (err) {
-    return { ok: false, reason: "other", detail: err.message };
+  } catch {
+    return { ok: false, reason: "other", detail: `HTTP ${res.status}` };
   }
 }
 
@@ -276,6 +291,19 @@ export function tilKommentarer(raw, elevId) {
 //            kastes det (fritekst med bare kommentar skal la fritaket stå).
 // Alle andre verdier kastes. Det innsnevrede svaret får `excused` bare når
 // `excuse` ble sendt og Canvas-svaret har feltet.
+//
+// 0.4.1 (tilsynets H1, H6, H7): `comment` escapes HER og bare her, med
+// tilCanvasKommentar (src/kommentartekst.js), rett før den legges i
+// `comment[text_comment]`. Alle sendeveier (CLI interaktivt og med flagg, panelets
+// skjema/meny og «Svar») går gjennom denne funksjonen med rå tekst, og viser
+// originalen i bekreftelsen. Bevisst brudd på T17 for kommentarfeltet: CLI-ets PUT
+// endres for tekst med `&`, `<`, `>`, punktum foran bokstav. `posted_grade` og
+// `excuse` er byte-like. Verken rå eller escapet tekst logges eller kommer i en
+// feilmelding (K6/H7).
+// 0.4.1 (F4, Lars 2026-12-09): svarer Canvas 2xx, men svaret kan ikke leses som
+// JSON, er sendingen gjort: { ok: true, submission: { kommentarer: null } } (tråden
+// regnes som ikke hentet; «Oppdater» laster den på nytt). Ellers kunne læreren
+// sendt den samme kommentaren to ganger.
 export async function gradeSubmission(config, courseId, assignmentId, userId, { grade, comment, excuse }) {
   const harKarakter = grade !== undefined && grade !== null && grade !== "";
   if (excuse !== undefined && excuse !== true && excuse !== false) {
@@ -295,7 +323,7 @@ export async function gradeSubmission(config, courseId, assignmentId, userId, { 
     form.set("submission[excuse]", excuse ? "true" : "false");
   }
   if (comment) {
-    form.set("comment[text_comment]", comment);
+    form.set("comment[text_comment]", tilCanvasKommentar(comment));
   }
 
   let res;
@@ -325,8 +353,8 @@ export async function gradeSubmission(config, courseId, assignmentId, userId, { 
   let raw;
   try {
     raw = await res.json();
-  } catch (err) {
-    return { ok: false, reason: "other", detail: err.message };
+  } catch {
+    return { ok: true, submission: { kommentarer: null } };
   }
   // 0.3.0 (tilsynets K2): svaret fra Canvas har hele innleveringen, også `body` og
   // `submission_comments` med vedleggs-URL-er (`verifier`). Bare disse feltene

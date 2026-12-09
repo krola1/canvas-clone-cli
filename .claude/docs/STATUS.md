@@ -1,12 +1,56 @@
 # STATUS.md
 
-Sist oppdatert: 2026-11-13 (0.4.0 G1a–G6: oppgavetekst, oppgaveknapp, vurdering og fritak, versjon 0.4.0, gjenstår G7 med D8 og tilsynets punkt b; G0: fritak-funn i D0 og DECISIONS; 2026-11-06: 0.3.0 kommentartråden fra Canvas, committet som `2455a3c`; 2026-11-04: 0.2.0 GitHub Pages-lenke; 2026-10-30: D8-GUI; D8 CI; D7c audit i `vscode/` og DECISIONS for D7, D7b klargjøring for utgivelse, D7a README, D6d-rettinger og B2, D6c, D6b og D6a for VS Code-utvidelsen; D5; D4, D3, D2, D1, se første
+Sist oppdatert: 2026-12-09 (VS Code 0.4.1 / CLI 1.0.1: kommentartekst til og fra Canvas og O12, ikke committet, H5 gjenstår; 2026-11-13: 0.4.0 G1a–G6: oppgavetekst, oppgaveknapp, vurdering og fritak, versjon 0.4.0, gjenstår G7 med D8 og tilsynets punkt b; G0: fritak-funn i D0 og DECISIONS; 2026-11-06: 0.3.0 kommentartråden fra Canvas, committet som `2455a3c`; 2026-11-04: 0.2.0 GitHub Pages-lenke; 2026-10-30: D8-GUI; D8 CI; D7c audit i `vscode/` og DECISIONS for D7, D7b klargjøring for utgivelse, D7a README, D6d-rettinger og B2, D6c, D6b og D6a for VS Code-utvidelsen; D5; D4, D3, D2, D1, se første
 punkter under Nå-tilstand; før det: tilsynets tiltak og personvern-opprydding:
 øktmappe under `~/canvas-clone/grading/` og sletting alltid, mappe per
 innlevering, T1/T1a ved karaktersetting, bare https, Windows skriver ut
 editorkommando — se `DECISIONS.md`, oppføringene fra 2026-10-27).
 
 ## Nå-tilstand
+
+- **VS Code 0.4.1 / CLI 1.0.1 (2026-12-09): tilbakemeldinger blir ikke HTML eller lenker i
+  SpeedGrader, og O12.** Ikke committet ennå (verkstedet: lokal commit + `.vsix` til Lars; ingen
+  push/tag før H5). Beslutningen står i `DECISIONS.md` (2026-12-09). Ny ren modul
+  `src/kommentartekst.js` (`tilCanvasKommentar`: U+200B etter punktum foran bokstav, ikke i
+  `https?://…`, ikke i backticks/```` ``` ````-blokker, ikke foran sifre; så escaping av `&<>`;
+  `fraCanvasKommentar`: én regex for `&lt;|&gt;|&amp;`, så bare punktum+U+200B). Escaping bare i
+  `gradeSubmission` (alle sendeveier), dekoding bare i `tradModell` for `fraEleven !== true`.
+  O12: `whoAmI` gir «HTTP nnn», `apiGetAll` fast melding ved ugyldig JSON og ikke-liste (F5).
+  F4: 2xx med uleselig svar = sendt. Versjon 0.4.1 i `vscode/package.json` + lås, 1.0.1 i
+  rot-`package.json` + lås; CHANGELOG og begge README-ene oppdatert.
+  Tester: rot-`npm test` 481 (+15: 8 i ny `tests/kommentartekst.test.js`, 4 i `canvas.test.js`,
+  1 i `vscode-oppsett.test.js`, 1 i `vscode-panel.test.js`, 1 i `e2e.test.js`; én eksisterende test
+  i `vscode-canvasfeil.test.js` endret fordi `apiGetAll` nå kaster fast melding i stedet for
+  `SyntaxError`). VS Code under `xvfb-run -a`: `minimum` 22, `bla` 40, `panel` 75 (+3), `oktvindu`
+  10, uten tillit 9. Falsk Canvas: `vedPut` kan gi rå tekst (`raa`, for F4).
+  **H5, manuell sjekkliste (Lars/kollega; blokkerende før deling, push og tag):**
+  - Bruk Canvas' **Studentvisning/«Testelev»** (Lars: brukes til sluttesten) på en ufarlig oppgave.
+  - Send én tilbakemelding fra panelet og én fra CLI-et (`--comment`, med `--confirm`) med:
+    `<h1>tittel`, `a & b`, `&lt;`, `readme.md`, `https://example.com/a?b=1&c=2`, en kopiert
+    kodelinje i backticks (`` `console.log(x)` ``) og den samme kodelinjen uten backticks.
+  - SpeedGrader: teksten vises ordrett (ingen overskrift/fet), `readme.md` er ikke lenke,
+    https-lenken er klikkbar. Kopier kodelinjen i backticks ut av SpeedGrader og lim inn i en
+    editor: ingen usynlige tegn (den uten backticks har U+200B etter punktum, forventet).
+  - Et filnavn i backticks (`` `readme.md` ``): blir det lenke i SpeedGrader? Forventet: trolig ja
+    (backticks får ikke U+200B; prisen for at kode kan kopieres trygt). Noter resultatet.
+  - En vanlig sending (panel og CLI) gir et gyldig JSON-svar fra Canvas: se det rå svaret på PUT-en
+    (f.eks. i nettleserens utviklerverktøy eller med `curl`), så F4 («sendt» uten lesbart svar)
+    ikke slår inn i normal drift (tilsynets T-H9).
+  - Elevvisningen (Studentvisning): samme som SpeedGrader.
+  - VS Code-tråden etter **Oppdater**: alt ordrett. «Svar» fra panelet: likt.
+  - Rått `comment` fra API-et i nettleseren
+    (`/api/v1/courses/<k>/assignments/<o>/submissions/<u>?include[]=submission_comments`)
+    sammenlignet med det som ble sendt (entiteter og U+200B slik de ble sendt? = R-H5).
+  - En kommentar skrevet **direkte i SpeedGrader** med `<h1>` og `&`: hvordan vises den i
+    VS Code-tråden?
+  - **Innboks** (e-postvarsel/Canvas-innboksen) og **Canvas Student-appen**: der kan entiteter
+    (`&lt;`) vises; godtatt av Lars («Canvas-siden holder»), men noter hva som skjer.
+  - Avvik justeres i `src/kommentartekst.js` alene: Canvas dekoder selv → dropp entitetsdekodingen
+    i `fraCanvasKommentar`; Canvas fjerner U+200B → ingen endring; Canvas saniterer tagger →
+    revurder med tilsynet. **Plan B** hvis `readme.<U+200B>md` fortsatt blir lenke: prøv U+2060
+    (ordskjøter) i `tilCanvasKommentar`; virker heller ikke det, spør Lars om lenkefiksen skal
+    droppes og bare HTML-rettingen beholdes.
+  - Så `release-check` (T14/T14a) på den committede koden, og push.
 
 - **0.4.0 (2026-11-13): oppgavetekst, oppgaveknapp og vurdering (complete/incomplete/fritatt).**
   Delsteg G0–G5 committet lokalt (`fc4c50b`, `fb4cf55`, `937f349`, `d67d498`, `374113a`, `3b84a4a`,
@@ -525,6 +569,9 @@ editorkommando — se `DECISIONS.md`, oppføringene fra 2026-10-27).
 
 ## Observasjoner
 
+- **O12 lukket 2026-12-09 (CLI 1.0.1, se `DECISIONS.md` 2026-12-09):** `whoAmI` gir «HTTP nnn»,
+  `apiGetAll` fast melding (også når en side ikke er en liste), `gradeSubmission` regner 2xx med
+  uleselig svar som sendt. Opprinnelig funn:
 - **O12 (tilsynet 2026-11-13, R-O18; egen CLI-jobb før neste deling eller tag av CLI-et):**
   ved feil i `res.json()` gir `gradeSubmission` og `whoAmI` i `src/canvas.js` `err.message` videre
   som `detail`, og `apiGetAll` lar feilen gå videre ufanget. En `SyntaxError` kan da sitere svaret

@@ -47,7 +47,7 @@
 //   tvetydig/borte), modal `bekreftSvar` med navnet fra bundet user_id, generasjonen
 //   sjekkes etter modalen, så `gradeSubmission` med bare `comment[text_comment]`.
 //   Suksess: `sendt` (tøm bare svarfeltet) og ny tråd fra PUT-svaret. Feil med
-//   «HTTP nnn»: ikke sendt. Annen feil (nettverk, ugyldig JSON): «kan være sendt».
+//   «HTTP nnn»: ikke sendt. Nettverksfeil: «kan være sendt» (0.4.1, F4: 2xx med ugyldig JSON = sendt).
 // - «Åpne i Canvas» (`{ type: "apneCanvas", generasjon }`): bindingen gis til
 //   ./canvaslenke-vindu.js, som bygger, sjekker og åpner innleveringssiden.
 // - 0.4.0 «Åpne oppgaven i Canvas» (`{ type: "apneOppgave", generasjon }`, O3): samme
@@ -489,8 +489,9 @@ export function startPanel(
     );
     const elev = t.gradeStudentLabel(vurdering.fersk.canvasNavn, vurdering.fersk.github);
     if (!resultat.ok) {
-      // Svarte Canvas med en HTTP-feil, ble svaret ikke lagret. Ellers (nettverk,
-      // ugyldig JSON) vet vi ikke: læreren må sjekke tråden før hun sender på nytt.
+      // Svarte Canvas med en HTTP-feil, ble svaret ikke lagret. Ellers (nettverk) vet vi
+      // ikke: læreren må sjekke tråden før hun sender på nytt. (0.4.1, F4: 2xx med ugyldig
+      // JSON gir ok:true fra gradeSubmission og kommer ikke hit.)
       const detalj = tryggDetalj(resultat, config.canvasToken);
       const tekstFeil = /^HTTP \d{3}$/.test(detalj) ? t.vscReplyFailed(detalj) : t.vscReplyMaybeSent();
       if (erGjeldende(binding)) melding(tekstFeil, true);

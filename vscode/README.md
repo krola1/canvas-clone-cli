@@ -284,6 +284,34 @@ sendt. Tallene «klare til retting» oppdateres først når du trykker «Oppdate
 Utvidelsens logg får bare linjen «karakter sendt», aldri navn, karakter eller
 tilbakemelding.
 
+### Tilbakemeldingen i Canvas (0.4.1)
+
+SpeedGrader tolker tilbakemeldinger som HTML, og gjør ord med punktum (som
+`readme.md`) om til lenker. Fra 0.4.1 sendes tilbakemeldingen (også **Svar**
+og menyvalgene) slik at den vises som du skrev den:
+
+- `<`, `>` og `&` sendes som tegn, ikke som HTML. `<h1>` i en tilbakemelding
+  gjør ikke lenger resten av teksten stor og fet.
+- Etter et punktum som står foran en bokstav (`readme.md`, `test.js`,
+  `www.vg.no`) legges det inn et **usynlig tegn** (U+200B), så Canvas ikke lager
+  en lenke. Kopierer du et slikt filnavn fra SpeedGrader, følger det usynlige
+  tegnet med. Tall (`1.5`, `0.4.1`) får ikke tegnet.
+- **Kode i backticks kan kopieres trygt:** `` `console.log(x)` `` og blokker
+  mellom ```` ``` ```` får aldri det usynlige tegnet. Skriv kode og filnavn i
+  backticks hvis eleven skal kopiere dem. En enkelt backtick uten partner på
+  samme linje (eller en ```` ``` ````-blokk uten avslutning) beskytter ingenting.
+- **Prisen:** et filnavn i backticks (`` `readme.md` ``) får ikke tegnet, og kan
+  derfor fortsatt bli en lenke i SpeedGrader. En slik lenke peker til et
+  **eksternt nettsted**, ikke til filen (`.md`, `.py` og `.sh` er ekte
+  toppdomener, så `readme.md` er en adresse på nettet). Velg backticks når eleven skal
+  kopiere teksten, og vanlig tekst når du vil unngå lenken.
+- Lenker som starter med `https://` eller `http://` er urørt og klikkbare.
+- I tråden i VS Code vises lærernes tekst slik den ble skrevet (se
+  [Kommentarer fra Canvas](#kommentarer-fra-canvas)).
+
+Dette er **ikke testet mot ekte Canvas ennå** (Lars/kollega tester før
+deling). Kommentarer som allerede er sendt, endres ikke.
+
 ## Vurdering: complete, incomplete og fritatt
 
 > **Advarsel:** menyen og fritak er ennå ikke testet mot ekte Canvas, bare mot
@@ -410,6 +438,11 @@ om eleven har rettet noe.
 - **I karakterpanelet** står tråden under skjemaet, med navn, tid og «forsøk
   N». Vedlegg vises bare med filnavn, og lyd- og videokommentarer som
   «(lydkommentar)»/«(videokommentar)». Lenker i kommentarteksten er ren tekst.
+  **Fra 0.4.1** gjøres `&lt;`, `&gt;` og `&amp;` om til `<`, `>` og `&`, og det
+  usynlige tegnet etter punktum fjernes, i alle kommentarer som **ikke** er
+  fra eleven selv: lærernes, men også kommentarer fra medelever
+  (fagfellevurdering) og kolleger. Elevens egne kommentarer vises uendret.
+  Teksten vises alltid som ren tekst, aldri som HTML.
   Knappen **Åpne i Canvas** åpner innleveringssiden til eleven i nettleseren
   (der ligger vedleggene).
 - **Ikke levert:** trykk knappen **Åpne i karakterpanelet** på raden. Panelet viser
@@ -429,7 +462,11 @@ om eleven har rettet noe.
   være skjult for eleven til karakterene publiseres.
 - **Feil ved sending:** svarer Canvas med en feil («HTTP nnn»), er svaret ikke
   sendt. Ved nettverksfeil vet ikke utvidelsen om Canvas fikk det: da står det
-  «kan være sendt – Oppdater og sjekk tråden før du sender igjen».
+  «kan være sendt – Oppdater og sjekk tråden før du sender igjen». Svarer
+  Canvas «OK», men svaret kan ikke leses (0.4.1), regnes det som sendt; trykk
+  **Oppdater** for å se tråden med svaret. Til da viser panelet og visningen
+  også den gamle statusen (og den gamle karakteren, hvis du bare svarte),
+  ikke bare den gamle tråden.
 - **Kunne ikke kommentarene hentes,** henter utvidelsen innleveringene på nytt
   uten kommentarer, og oppgaven får raden «Kommentarer ble ikke hentet –
   Oppdater for å prøve igjen». Ved ugyldig token eller manglende tilgang (HTTP
@@ -675,6 +712,12 @@ Canvas og falsk git. Dette er **ikke** gjort ennå:
   ingen meny, ingen fritak, ingen «Ikke levert (N)» og ingen kommentarer på
   elever som ikke har levert. Vanlige LTI-oppgaver som ikke er quiz, behandles
   likt.
+- **Tilbakemeldingen i Canvas (0.4.1)** er ikke testet mot ekte Canvas: at
+  SpeedGrader viser `<`, `>` og `&` som tegn, at `readme.md` ikke blir lenke,
+  og at tråden i VS Code viser teksten ordrett. Utvidelsen antar at Canvas
+  lagrer tilbakemeldingen nøyaktig slik den ble sendt. Kommentarer fra
+  medelever (fagfellevurdering) og kolleger dekodes som lærernes; en
+  `&lt;` som noen har skrevet direkte i Canvas, vises derfor som `<`.
 - **CLI-et fjerner fritak uten å si fra:** `canvas-clone --grade …` setter
   karakter uten å sende `excuse`, og Canvas fjerner da et fritak eleven har
   (også et fritak satt fra utvidelsen). CLI-et advarer ikke om det.

@@ -1,5 +1,26 @@
 # Endringslogg
 
+## 0.4.1
+
+- **Tilbakemeldingen vises som tekst i SpeedGrader:** `<`, `>` og `&` sendes
+  som tegn, ikke HTML, så `<h1>` i en tilbakemelding ikke lenger gjør resten
+  av teksten stor og fet. Gjelder skjemaet, menyvalgene og **Svar** (og
+  CLI-et).
+- **Filnavn blir ikke lenker:** etter et punktum foran en bokstav
+  (`readme.md`) legges det inn et usynlig tegn (U+200B). Tall og
+  `https://`-lenker er urørt. **Kode i backticks** (`` `…` `` og
+  ```` ``` ````-blokker) får aldri tegnet og kan kopieres trygt.
+- **Tråden i panelet** viser lærernes tekst slik den ble skrevet (`&lt;` blir
+  `<`, det usynlige tegnet fjernes). Gjelder alle kommentarer som ikke er fra
+  eleven selv, også fagfellevurdering; elevens egne vises uendret.
+- **Svarer Canvas «OK», men svaret kan ikke leses,** regnes sendingen som
+  gjort (før: feilmelding, og fare for å sende det samme to ganger). Trykk
+  **Oppdater** for å se tråden.
+- **Feil fra Canvas** ved oppsett og henting viser aldri biter av svaret, bare
+  «HTTP nnn» eller en fast tekst (tilsynets O12).
+- **Kjente begrensninger:** ikke testet mot ekte Canvas (H5-sjekklisten).
+  Allerede sendte kommentarer endres ikke.
+
 ## 0.4.0
 
 - **Oppgaveteksten i karakterpanelet:** sammenfoldet seksjon **Oppgavetekst**
